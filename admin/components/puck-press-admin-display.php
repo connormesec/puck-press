@@ -1,88 +1,17 @@
 <?php
-$default_tab = 'teams';
-$tab         = isset( $_GET['tab'] ) ? $_GET['tab'] : $default_tab;
+$pp_tabs = Puck_Press_Permissions::allowed_tabs();
+$tab     = Puck_Press_Permissions::resolve_tab( $_GET['tab'] ?? 'teams' );
 ?>
 <!-- Our admin page content should all be inside .wrap -->
 <div class="wrap">
 	<!-- Print the page title -->
 	<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
-	<!-- Here are our tabs -->
+	<!-- Tabs the current user may open -->
 	<nav class="nav-tab-wrapper">
-		<a href="?page=puck-press&tab=teams" class="nav-tab
-		<?php
-		if ( $tab === 'teams' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Teams</a>
-		<a href="?page=puck-press&tab=schedule" class="nav-tab
-		<?php
-		if ( $tab === 'schedule' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Schedule</a>
-		<a href="?page=puck-press&tab=roster" class="nav-tab 
-		<?php
-		if ( $tab === 'roster' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Roster</a>
-		<a href="?page=puck-press&tab=record" class="nav-tab 
-		<?php
-		if ( $tab === 'record' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Record</a>
-		<a href="?page=puck-press&tab=stats" class="nav-tab 
-		<?php
-		if ( $tab === 'stats' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Stats</a>
-		<a href="?page=puck-press&tab=cron" class="nav-tab 
-		<?php
-		if ( $tab === 'cron' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Cron</a>
-		<a href="?page=puck-press&tab=game-summary" class="nav-tab 
-		<?php
-		if ( $tab === 'game-summary' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Past Game Summary</a>
-		<a href="?page=puck-press&tab=insta-post" class="nav-tab
-		<?php
-		if ( $tab === 'insta-post' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Insta Post</a>
-		<a href="?page=puck-press&tab=post-slider" class="nav-tab
-		<?php
-		if ( $tab === 'post-slider' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Post Slider</a>
-		<a href="?page=puck-press&tab=league-news" class="nav-tab
-		<?php
-		if ( $tab === 'league-news' ) :
-			?>
-			nav-tab-active<?php endif; ?>">League News</a>
-		<a href="?page=puck-press&tab=player-page" class="nav-tab
-		<?php
-		if ( $tab === 'player-page' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Player Page</a>
-		<a href="?page=puck-press&tab=awards" class="nav-tab
-		<?php
-		if ( $tab === 'awards' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Awards</a>
-		<a href="?page=puck-press&tab=archives" class="nav-tab
-		<?php
-		if ( $tab === 'archives' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Archives</a>
-		<a href="?page=puck-press&tab=site-pulse" class="nav-tab
-		<?php
-		if ( $tab === 'site-pulse' ) :
-			?>
-			nav-tab-active<?php endif; ?>">Site Pulse</a>
-		<a href="?page=puck-press&tab=api" class="nav-tab
-		<?php
-		if ( $tab === 'api' ) :
-			?>
-			nav-tab-active<?php endif; ?>">API</a>
+		<?php foreach ( $pp_tabs as $pp_tab_slug => $pp_tab_label ) : ?>
+			<a href="?page=puck-press&tab=<?php echo esc_attr( $pp_tab_slug ); ?>"
+				class="nav-tab<?php echo $tab === $pp_tab_slug ? ' nav-tab-active' : ''; ?>"><?php echo esc_html( $pp_tab_label ); ?></a>
+		<?php endforeach; ?>
 	</nav>
 
 	<div class="tab-content">

@@ -22,6 +22,12 @@ class Puck_Press_Cron_Admin_Display {
 	}
 
 	public function render() {
+		// Cron settings are admin-only. The tab router already blocks this tab for
+		// non-admins; this stops the POST handlers below if render() is reached another way.
+		if ( ! Puck_Press_Permissions::is_admin_user() ) {
+			return '';
+		}
+
 		ob_start();
 
 		// Handle "Enable/Disable Cron" form

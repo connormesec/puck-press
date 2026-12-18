@@ -104,7 +104,7 @@ class Puck_Press_Teams_Wpdb_Utils extends Puck_Press_Wpdb_Utils_Base {
             KEY team_id (team_id)
         ",
         'pp_team_roster_sources'       => "
-            id INT AUTO_INCREMENT PRIMARY KEY,
+            id INT NOT NULL AUTO_INCREMENT,
             team_id INT NOT NULL,
             name VARCHAR(255) NOT NULL,
             type VARCHAR(64) NOT NULL,
@@ -114,38 +114,11 @@ class Puck_Press_Teams_Wpdb_Utils extends Puck_Press_Wpdb_Utils_Base {
             other_data TEXT,
             season_year VARCHAR(16) DEFAULT NULL,
             last_updated DATETIME,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id)
         ",
         'pp_team_players_raw'          => "
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            team_id INT NOT NULL,
-            api_team_id VARCHAR(100),
-            api_team_name VARCHAR(255),
-            source VARCHAR(64),
-            player_id VARCHAR(128),
-            headshot_link TEXT,
-            number VARCHAR(16),
-            name VARCHAR(255),
-            pos VARCHAR(32),
-            ht VARCHAR(16),
-            wt VARCHAR(16),
-            shoots VARCHAR(8),
-            hometown VARCHAR(255),
-            last_team VARCHAR(255),
-            year_in_school VARCHAR(64),
-            major VARCHAR(128)
-        ",
-        'pp_team_player_mods'          => "
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            team_id INT NOT NULL,
-            external_id VARCHAR(128),
-            edit_action VARCHAR(32) NOT NULL,
-            edit_data TEXT,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        ",
-        'pp_team_players_display'      => "
-            id INT AUTO_INCREMENT PRIMARY KEY,
+            id INT NOT NULL AUTO_INCREMENT,
             team_id INT NOT NULL,
             api_team_id VARCHAR(100),
             api_team_name VARCHAR(255),
@@ -162,7 +135,38 @@ class Puck_Press_Teams_Wpdb_Utils extends Puck_Press_Wpdb_Utils_Base {
             last_team VARCHAR(255),
             year_in_school VARCHAR(64),
             major VARCHAR(128),
-            hero_image_url TEXT
+            PRIMARY KEY (id)
+        ",
+        'pp_team_player_mods'          => "
+            id INT NOT NULL AUTO_INCREMENT,
+            team_id INT NOT NULL,
+            external_id VARCHAR(128),
+            edit_action VARCHAR(32) NOT NULL,
+            edit_data TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (id)
+        ",
+        'pp_team_players_display'      => "
+            id INT NOT NULL AUTO_INCREMENT,
+            team_id INT NOT NULL,
+            api_team_id VARCHAR(100),
+            api_team_name VARCHAR(255),
+            source VARCHAR(64),
+            player_id VARCHAR(128),
+            headshot_link TEXT,
+            number VARCHAR(16),
+            name VARCHAR(255),
+            pos VARCHAR(32),
+            ht VARCHAR(16),
+            wt VARCHAR(16),
+            shoots VARCHAR(8),
+            hometown VARCHAR(255),
+            last_team VARCHAR(255),
+            year_in_school VARCHAR(64),
+            major VARCHAR(128),
+            hero_image_url TEXT,
+            PRIMARY KEY (id)
         ",
         'pp_team_player_stats'         => "
             id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -421,5 +425,88 @@ class Puck_Press_Teams_Wpdb_Utils extends Puck_Press_Wpdb_Utils_Base {
     public function delete_row_by_game_id( string $table_name, string $game_id ): bool {
         global $wpdb;
         return (bool) $wpdb->delete( $wpdb->prefix . $table_name, array( 'game_id' => $game_id ) );
+    }
+
+    /**
+     * Merges $fields into a player's edit (mod) row, creating it if needed.
+     * Shared by the admin player editor and the AI agent abilities. Does not
+     * rebuild the display table; callers do that once after their edits.
+     *
+     * @return array|null The player's previous update-mod data (null if none), for undo.
+     */
+    public function upsert_player_mod( int $team_id, string $external_id, array $fields, string $edit_action = 'update' ): ?array {
+        global $wpdb;
+        $mods_table = $wpdb->prefix . 'pp_team_player_mods';
+
+        $existing_mod = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM $mods_table WHERE external_id = %s AND edit_action = 'update' AND team_id = %d LIMIT 1",
+                $external_id,
+                $team_id
+            ),
+            ARRAY_A
+        );
+
+        if ( $existing_mod ) {
+            $existing_fields = json_decode( $existing_mod['edit_data'], true ) ?: array();
+            $wpdb->update(
+                $mods_table,
+                array(
+                    'edit_data'  => wp_json_encode( array_merge( $existing_fields, $fields ) ),
+                    'updated_at' => current_time( 'mysql' ),
+                ),
+                array( 'id' => $existing_mod['id'] )
+            );
+            return $existing_fields;
+        }
+
+        $wpdb->insert(
+            $mods_table,
+            array(
+                'team_id'     => $team_id,
+                'external_id' => $external_id,
+                'edit_action' => $edit_action,
+                'edit_data'   => wp_json_encode( $fields ),
+                'created_at'  => current_time( 'mysql' ),
+                'updated_at'  => current_time( 'mysql' ),
+            )
+        );
+        return null;
+    }
+
+    /** A player's current update-mod data, or null when there is none. */
+    public function get_player_update_mod( int $team_id, string $external_id ): ?array {
+        global $wpdb;
+        $data = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT edit_data FROM {$wpdb->prefix}pp_team_player_mods WHERE external_id = %s AND edit_action = 'update' AND team_id = %d LIMIT 1",
+                $external_id,
+                $team_id
+            )
+        );
+        return null === $data ? null : ( json_decode( $data, true ) ?: array() );
+    }
+
+    /**
+     * Puts a player's update-mod back exactly as it was ($data null = no mod).
+     * Used by undo, so league-sourced values aren't frozen by stray overrides.
+     */
+    public function set_player_update_mod( int $team_id, string $external_id, ?array $data ): void {
+        global $wpdb;
+        $table = $wpdb->prefix . 'pp_team_player_mods';
+        $wpdb->delete( $table, array( 'team_id' => $team_id, 'external_id' => $external_id, 'edit_action' => 'update' ) );
+        if ( null !== $data ) {
+            $wpdb->insert(
+                $table,
+                array(
+                    'team_id'     => $team_id,
+                    'external_id' => $external_id,
+                    'edit_action' => 'update',
+                    'edit_data'   => wp_json_encode( $data ),
+                    'created_at'  => current_time( 'mysql' ),
+                    'updated_at'  => current_time( 'mysql' ),
+                )
+            );
+        }
     }
 }

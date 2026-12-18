@@ -1394,3 +1394,100 @@ input[type="file"]#pp-schedule-fileInput {
   font-size: 0.875rem;
   margin-top: 0.5rem;
 }
+
+/* ── Tooltips + help notes (see [data-pp-tip] handler in puck-press-admin-shared.js) ── */
+.pp-tip {
+  position: fixed;
+  z-index: 200000; /* above modals and the WP admin bar */
+  max-width: 280px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.pp-tip.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+[data-pp-tip] {
+  cursor: help;
+}
+
+button[data-pp-tip],
+a[data-pp-tip],
+select[data-pp-tip] {
+  cursor: pointer;
+}
+
+.pp-help-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #3b82f6;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1e3a5f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pp-help-note p {
+  margin: 0;
+}
+
+.pp-help-note p + p {
+  margin-top: 6px;
+}
+
+.pp-help-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.pp-help-legend .pp-tag,
+.pp-help-legend .pp-legend-chip {
+  margin-left: 8px;
+}
+
+.pp-help-legend .pp-tag:first-child {
+  margin-left: 0;
+}
+
+.pp-legend-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.pp-legend-deleted {
+  background-color: #fff5f5;
+  color: #9ca3af;
+  text-decoration: line-through;
+}
+
+.pp-modal-hint {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1e3a5f;
+  font-size: 12px;
+  line-height: 1.5;
+}

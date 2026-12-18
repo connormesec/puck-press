@@ -33,7 +33,7 @@ class Puck_Press_Yoast_Sitemap {
 	// ── Admin notices ─────────────────────────────────────────────────────────
 
 	public static function maybe_show_yoast_notice(): void {
-		if ( self::is_yoast_active() ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_ADMIN ) || self::is_yoast_active() ) {
 			return;
 		}
 		echo '<div class="notice notice-warning">'
@@ -49,7 +49,7 @@ class Puck_Press_Yoast_Sitemap {
 	 * know about Settings → Permalinks.
 	 */
 	public static function maybe_show_permalink_notice(): void {
-		if ( self::player_rule_is_cached() ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_ADMIN ) || self::player_rule_is_cached() ) {
 			return;
 		}
 
@@ -77,6 +77,9 @@ class Puck_Press_Yoast_Sitemap {
 	 */
 	public static function handle_flush_permalinks(): void {
 		check_admin_referer( 'pp_flush_permalinks' );
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_ADMIN ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'puck-press' ), 403 );
+		}
 		flush_rewrite_rules();
 		$redirect = wp_get_referer() ?: admin_url();
 		wp_safe_redirect( $redirect );

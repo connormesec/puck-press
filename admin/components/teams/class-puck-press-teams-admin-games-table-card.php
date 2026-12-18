@@ -9,13 +9,17 @@ class Puck_Press_Teams_Admin_Games_Table_Card extends Puck_Press_Admin_Card_Abst
 	}
 
 	public function render_content() {
-		return $this->render_team_games_admin_preview();
+		// The note sits outside #pp-games-table, so AJAX table swaps leave it in place.
+		return Puck_Press_Admin_Help::render_card_note( 'games', 'your league schedule', 'scores, times, venue, promos' )
+			. $this->render_team_games_admin_preview();
 	}
 
 	public function render_header_button_content() {
+		$bulk_tip = Puck_Press_Admin_Help::tip( 'Change one field (venue, status, time…) on many games at once. Changes on imported games are kept through automatic updates.' );
+		$add_tip  = Puck_Press_Admin_Help::tip( 'Add a game your league schedule doesn\'t have, like an exhibition or tournament. Manual games never update on their own, so enter the final score yourself.' );
 		return '
-            <button class="pp-button pp-button-secondary" id="pp-bulk-edit-schedule-btn">Bulk Edit Games</button>
-            <button class="pp-button pp-button-primary" id="pp-add-game-button">+ Add Game</button>
+            <button class="pp-button pp-button-secondary" id="pp-bulk-edit-schedule-btn"' . $bulk_tip . '>Bulk Edit Games</button>
+            <button class="pp-button pp-button-primary" id="pp-add-game-button"' . $add_tip . '>+ Add Game</button>
         ';
 	}
 
@@ -88,25 +92,29 @@ class Puck_Press_Teams_Admin_Games_Table_Card extends Puck_Press_Admin_Card_Abst
 					<th class="pp-th"><?php esc_html_e( 'ID', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Date', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Time', 'puck-press' ); ?></th>
-					<th class="pp-th"><?php esc_html_e( 'Target Team', 'puck-press' ); ?></th>
+					<th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Your team.' ); ?>><?php esc_html_e( 'Target Team', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Score', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Opponent', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Score', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Location', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Status', 'puck-press' ); ?></th>
-					<th class="pp-th"><?php esc_html_e( 'H/A', 'puck-press' ); ?></th>
-					<th class="pp-th"><?php esc_html_e( 'Source', 'puck-press' ); ?></th>
-					<th class="pp-th"><?php esc_html_e( 'Post Summary', 'puck-press' ); ?></th>
+					<th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Home or away.' ); ?>><?php esc_html_e( 'H/A', 'puck-press' ); ?></th>
+					<th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Where the game comes from. League games update automatically; Manual games are ones you added.' ); ?>><?php esc_html_e( 'Source', 'puck-press' ); ?></th>
+					<th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Link to this game\'s recap post, if one exists.' ); ?>><?php esc_html_e( 'Post Summary', 'puck-press' ); ?></th>
 					<th class="pp-th"><?php esc_html_e( 'Actions', 'puck-press' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php
+				$refresh_phrase = Puck_Press_Admin_Help::refresh_phrase();
 				foreach ( $games as $game ) :
 					$is_deleted       = $game['row_status'] === 'deleted';
 					$is_manual        = strpos( $game['game_id'], 'manual_' ) === 0;
 					$source_type      = $is_manual ? 'manual' : 'sourced';
 					$source_tag_class = $is_manual ? 'pp-tag-manual' : 'pp-tag-regular-season';
+					$source_tip       = $is_manual
+						? 'Added by you. Never updates automatically.'
+						: 'Imported from ' . ( $game['source'] ?? 'your league' ) . '. Date, time, scores and status ' . $refresh_phrase . '.';
 
 					$override_keys = array();
 					if ( ! $is_deleted && ! empty( $game['override_data'] ) ) {
@@ -145,13 +153,13 @@ class Puck_Press_Teams_Admin_Games_Table_Card extends Puck_Press_Admin_Card_Abst
 						</td>
 						<td class="pp-td pp-td-compact"><?php echo esc_html( ucfirst( $game['home_or_away'] ?? '' ) ); ?></td>
 						<td class="pp-td pp-td-compact">
-							<span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>">
+							<span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>"<?php echo Puck_Press_Admin_Help::tip( $source_tip ); ?>>
 								<?php echo esc_html( $game['source'] ?? 'No Source' ); ?>
 							</span>
 						</td>
 						<td class="pp-td pp-td-compact"></td>
 						<td class="pp-td pp-td-compact">
-							<button class="pp-button-icon pp-restore-game-button" title="<?php esc_attr_e( 'Restore game', 'puck-press' ); ?>" data-delete-mod-id="<?php echo esc_attr( $game['delete_mod_id'] ); ?>">↩</button>
+							<button class="pp-button-icon pp-restore-game-button"<?php echo Puck_Press_Admin_Help::tip( 'Show this game on the website again.', true ); ?> data-delete-mod-id="<?php echo esc_attr( $game['delete_mod_id'] ); ?>">↩</button>
 						</td>
 					</tr>
 					<?php else : ?>
@@ -181,22 +189,22 @@ class Puck_Press_Teams_Admin_Games_Table_Card extends Puck_Press_Admin_Card_Abst
 						</td>
 						<td class="pp-td pp-td-compact" data-field="home_or_away"><?php echo esc_html( ucfirst( $game['home_or_away'] ?? '' ) ); ?></td>
 						<td class="pp-td pp-td-compact">
-							<span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>">
+							<span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>"<?php echo Puck_Press_Admin_Help::tip( $source_tip ); ?>>
 								<?php echo esc_html( isset( $game['source'] ) ? $game['source'] : 'No Source' ); ?>
 							</span>
 							<?php if ( $has_hidden_overrides ) : ?>
-								<span class="pp-tag pp-tag-has-hidden-edits" title="<?php esc_attr_e( 'Has additional edits (promo content)', 'puck-press' ); ?>">+edits</span>
+								<span class="pp-tag pp-tag-has-hidden-edits"<?php echo Puck_Press_Admin_Help::tip( 'This game has promo or recap-link edits. Open ✏️ to see them.' ); ?>>+edits</span>
 							<?php endif; ?>
 						</td>
 						<td class="pp-td pp-td-compact">
 							<?php if ( ! empty( $game['post_link'] ) ) : ?>
-								<a href="<?php echo esc_url( $game['post_link'] ); ?>" target="_blank" title="<?php echo esc_attr( $game['post_link'] ); ?>" class="pp-post-link-icon pp-tag pp-tag-regular-season">📰 Post Summary</a>
+								<a href="<?php echo esc_url( $game['post_link'] ); ?>" target="_blank"<?php echo Puck_Press_Admin_Help::tip( 'Open the recap post in a new tab.' ); ?> class="pp-post-link-icon pp-tag pp-tag-regular-season">📰 Post Summary</a>
 							<?php endif; ?>
 						</td>
 						<td class="pp-td pp-td-compact">
 							<div class="pp-flex-small-gap">
-								<button class="pp-button-icon pp-edit-game-btn" data-game-id="<?php echo esc_attr( $game['game_id'] ); ?>">✏️</button>
-								<button class="pp-button-icon pp-delete-game-btn" data-game-id="<?php echo esc_attr( $game['game_id'] ); ?>">🗑️</button>
+								<button class="pp-button-icon pp-edit-game-btn"<?php echo Puck_Press_Admin_Help::tip( $is_manual ? 'Edit this manual game.' : 'Edit this game. Your changes override the league data and are kept after automatic updates.', true ); ?> data-game-id="<?php echo esc_attr( $game['game_id'] ); ?>">✏️</button>
+								<button class="pp-button-icon pp-delete-game-btn"<?php echo Puck_Press_Admin_Help::tip( $is_manual ? 'Permanently delete this manual game. This can\'t be undone.' : 'Hide this game from the website. It stays here crossed out so you can restore it, and automatic updates won\'t bring it back.', true ); ?> data-game-id="<?php echo esc_attr( $game['game_id'] ); ?>">🗑️</button>
 							</div>
 						</td>
 					</tr>

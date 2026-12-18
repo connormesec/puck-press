@@ -14,6 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		<div class="pp-modal-body">
 
+			<p class="pp-modal-hint">Only the checked games change. Imported games keep this change through automatic updates.</p>
+
 			<!-- Field selector -->
 			<div class="pp-bulk-edit-field-row">
 				<label class="pp-label" for="pp-bulk-schedule-field">Field to Edit</label>

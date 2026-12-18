@@ -144,6 +144,9 @@ class Puck_Press_Site_Pulse_Admin_Display {
 
 	private function save_settings(): void {
 		check_admin_referer( 'pp_site_pulse_settings' );
+		if ( ! Puck_Press_Permissions::is_admin_user() ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'puck-press' ), 403 );
+		}
 
 		update_option( Puck_Press_Site_Pulse::OPTION_ENABLED, isset( $_POST['pp_site_pulse_enabled'] ) ? 1 : 0 );
 

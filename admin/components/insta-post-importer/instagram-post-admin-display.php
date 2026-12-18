@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Puck_Press_Admin_Instagram_Post_Importer_Display {
 
 	public function render() {
-		if ( isset( $_POST['pp_save_global_settings'] ) ) {
+		if ( isset( $_POST['pp_save_global_settings'] ) && Puck_Press_Permissions::is_admin_user() ) {
 			check_admin_referer( 'pp_insta_post_nonce' );
 
 			update_option( 'pp_insta_scraper_api_key', sanitize_text_field( $_POST['pp_insta_scraper_api_key'] ) );
@@ -196,6 +196,7 @@ class Puck_Press_Admin_Instagram_Post_Importer_Display {
 
 	public function ajax_save_team_handle() {
 		check_ajax_referer( 'pp_insta_post_nonce', 'nonce' );
+		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_ADMIN );
 
 		$team_id = isset( $_POST['team_id'] ) ? (int) $_POST['team_id'] : 0;
 		if ( $team_id <= 0 ) {
@@ -214,6 +215,7 @@ class Puck_Press_Admin_Instagram_Post_Importer_Display {
 
 	public function ajax_get_team_example_posts() {
 		check_ajax_referer( 'pp_insta_post_nonce', 'nonce' );
+		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_ADMIN );
 
 		$team_id = isset( $_POST['team_id'] ) ? (int) $_POST['team_id'] : 0;
 		if ( $team_id <= 0 ) {
@@ -268,6 +270,7 @@ class Puck_Press_Admin_Instagram_Post_Importer_Display {
 
 	public function ajax_create_team_insta_post() {
 		check_ajax_referer( 'pp_insta_post_nonce', 'nonce' );
+		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_ADMIN );
 
 		$team_id   = isset( $_POST['team_id'] ) ? (int) $_POST['team_id'] : 0;
 		$insta_id  = isset( $_POST['insta_id'] ) ? sanitize_text_field( wp_unslash( $_POST['insta_id'] ) ) : '';

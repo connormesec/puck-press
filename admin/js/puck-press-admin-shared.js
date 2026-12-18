@@ -203,3 +203,68 @@ function refreshGamesTable(successCallback, errorCallback) {
         });
     }
 }
+/**
+ * Tooltips: any element with data-pp-tip="..." shows a small bubble on hover,
+ * keyboard focus, or tap. The bubble lives on <body> with position:fixed so it
+ * isn't clipped by scrolling tables. Delegated, so AJAX-replaced tables work.
+ */
+(function ($) {
+    let $tip = null;
+    let hideTimer = null;
+    let lastTouch = 0;
+
+    function tipEl() {
+        if (!$tip) {
+            $tip = $('<div class="pp-tip" role="tooltip" id="pp-tip"></div>').appendTo(document.body);
+        }
+        return $tip;
+    }
+
+    function show(el) {
+        const text = el.getAttribute('data-pp-tip');
+        if (!text) return;
+        clearTimeout(hideTimer);
+        const $t = tipEl();
+        $t.text(text).css({ left: 0, top: 0 }).addClass('is-visible');
+
+        const r   = el.getBoundingClientRect();
+        const w   = $t.outerWidth();
+        const h   = $t.outerHeight();
+        const gap = 8;
+        let left  = r.left + r.width / 2 - w / 2;
+        left      = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+        let top   = r.top - h - gap;
+        if (top < 8) top = r.bottom + gap; // not enough room above: flip below
+        $t.css({ left: left + 'px', top: top + 'px' });
+        el.setAttribute('aria-describedby', 'pp-tip');
+    }
+
+    function hide(el) {
+        if ($tip) $tip.removeClass('is-visible');
+        if (el && el.removeAttribute) el.removeAttribute('aria-describedby');
+    }
+
+    // Tips can nest (an edited cell holds a revert button); only the innermost one shows.
+    function isInnermost(e, el) {
+        return $(e.target).closest('[data-pp-tip]')[0] === el;
+    }
+
+    $(document)
+        .on('mouseenter focusin', '[data-pp-tip]', function (e) { if (isInnermost(e, this)) show(this); })
+        .on('mouseleave focusout', '[data-pp-tip]', function () { hide(this); })
+        .on('click', '[data-pp-tip]', function () {
+            // A tap fires touchstart then click; keep the tap's tip showing.
+            if (Date.now() - lastTouch > 700) hide(this);
+        })
+        .on('touchstart', '[data-pp-tip]', function (e) {
+            if (!isInnermost(e, this)) return;
+            const el = this;
+            lastTouch = Date.now();
+            show(el);
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(function () { hide(el); }, 3000);
+        });
+
+    $(window).on('scroll resize', function () { hide(); });
+    document.addEventListener('scroll', function () { hide(); }, true); // scrolling inside table wrappers
+}(jQuery));

@@ -83,7 +83,10 @@ jQuery(document).ready(function ($) {
         }
 
         const publishLabel = existingPostLink ? 'Overwrite Post' : 'Publish Post';
-        html += `<button id="pp-publish-btn" class="button button-primary">${publishLabel}</button>`;
+        const publishTip = existingPostLink
+          ? 'Replace the existing recap post for this game with this new version.'
+          : 'Publish this recap as a Game Recap post and link it to the game.';
+        html += `<button id="pp-publish-btn" class="button button-primary" data-pp-tip="${publishTip}">${publishLabel}</button>`;
 
         $result.html(html);
 

@@ -60,7 +60,7 @@ class Puck_Press_Admin {
 		add_menu_page(
 			__( 'Puck Press Settings', 'puck-press' ),
 			__( 'Puck Press', 'puck-press' ),
-			'manage_options',
+			Puck_Press_Permissions::CAP_CONTENT,
 			'puck-press',
 			array( $this, 'display_admin_page' ),
 			'dashicons-admin-generic',
@@ -70,8 +70,8 @@ class Puck_Press_Admin {
 		add_submenu_page(
 			'puck-press',
 			__( 'Puck Press Settings', 'puck-press' ),
-			__( 'Settings', 'puck-press' ),
-			'manage_options',
+			Puck_Press_Permissions::is_admin_user() ? __( 'Settings', 'puck-press' ) : __( 'Games & Players', 'puck-press' ),
+			Puck_Press_Permissions::CAP_CONTENT,
 			'puck-press',
 			array( $this, 'display_admin_page' )
 		);
@@ -80,7 +80,7 @@ class Puck_Press_Admin {
 			'puck-press',
 			__( 'Instagram Posts', 'puck-press' ),
 			__( 'Instagram Posts', 'puck-press' ),
-			'manage_options',
+			Puck_Press_Permissions::CAP_ADMIN,
 			'edit.php?post_type=pp_insta_post',
 			''
 		);
@@ -89,7 +89,7 @@ class Puck_Press_Admin {
 			'puck-press',
 			__( 'Game Recaps', 'puck-press' ),
 			__( 'Game Recaps', 'puck-press' ),
-			'manage_options',
+			Puck_Press_Permissions::CAP_CONTENT,
 			'edit.php?post_type=pp_game_summary',
 			''
 		);
@@ -97,7 +97,7 @@ class Puck_Press_Admin {
 
 	// Display Admin Page
 	public function display_admin_page() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! Puck_Press_Permissions::can_edit_content() ) {
 			return;
 		}
 
@@ -349,6 +349,10 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_update_slider_template_colors() {
+		// Checked here too: this handler writes an option before update_template_colors() runs its own check.
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_ADMIN ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
 		$schedule_id = (int) ( $_POST['schedule_id'] ?? 1 );
 		$url_updated = false;
 		if ( isset( $_POST['cal_url'] ) ) {
@@ -415,6 +419,10 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_update_awards_template_colors() {
+		// Checked here too: this handler writes an option before update_template_colors() runs its own check.
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_ADMIN ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
 		require_once plugin_dir_path( __DIR__ ) . 'public/templates/class-puck-press-template-manager-abstract.php';
 		require_once plugin_dir_path( __DIR__ ) . 'public/templates/class-puck-press-awards-template-manager.php';
 		if ( isset( $_POST['no_background'] ) ) {
@@ -695,8 +703,8 @@ class Puck_Press_Admin {
 
 		wp_enqueue_script( 'select2-js', 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', array( 'jquery' ), '4.1.0', true );
 
-		// Get the current tab (sanitize as needed)
-		$current_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'teams';
+		// Same resolution as the tab router, so a blocked tab loads the Teams scripts it falls back to.
+		$current_tab = Puck_Press_Permissions::resolve_tab( $_GET['tab'] ?? 'teams' );
 		// Tab-specific scripts
 		switch ( $current_tab ) {
 			case 'site-pulse':
@@ -715,47 +723,50 @@ class Puck_Press_Admin {
 				wp_enqueue_script( 'puck-press-teams', plugin_dir_url( __FILE__ ) . 'js/schedule/puck-press-teams.js', array( 'jquery', 'puck-press-headshot-matcher' ), $this->version, false );
 				wp_enqueue_script( 'puck-press-add-game', plugin_dir_url( __FILE__ ) . 'js/schedule/puck-press-add-game.js', array( 'jquery', 'puck-press-admin-shared', 'select2-js' ), $this->version, false );
 				wp_enqueue_script( 'puck-press-bulk-edit-schedule', plugin_dir_url( __FILE__ ) . 'js/schedule/puck-press-bulk-edit-schedule.js', array( 'jquery', 'puck-press-admin-shared' ), $this->version, false );
-				wp_enqueue_script( 'puck-press-standings-admin', plugin_dir_url( __FILE__ ) . 'js/standings/puck-press-standings.js', array( 'jquery' ), $this->version, false );
-				wp_enqueue_script( 'puck-press-color-picker-shared', plugin_dir_url( __FILE__ ) . 'js/puck-press-color-picker-shared.js', array( 'jquery' ), $this->version, false );
-				wp_enqueue_script( 'puck-press-standings-color-picker', plugin_dir_url( __FILE__ ) . 'js/standings/puck-press-standings-color-picker.js', array( 'jquery', 'select2-js', 'puck-press-color-picker-shared' ), $this->version, false );
+				// Standings card is admin-only, so editors don't need its scripts or template data.
+				if ( Puck_Press_Permissions::is_admin_user() ) {
+					wp_enqueue_script( 'puck-press-standings-admin', plugin_dir_url( __FILE__ ) . 'js/standings/puck-press-standings.js', array( 'jquery' ), $this->version, false );
+					wp_enqueue_script( 'puck-press-color-picker-shared', plugin_dir_url( __FILE__ ) . 'js/puck-press-color-picker-shared.js', array( 'jquery' ), $this->version, false );
+					wp_enqueue_script( 'puck-press-standings-color-picker', plugin_dir_url( __FILE__ ) . 'js/standings/puck-press-standings-color-picker.js', array( 'jquery', 'select2-js', 'puck-press-color-picker-shared' ), $this->version, false );
 
-				$standings_team_id = (int) get_option( 'pp_admin_active_team_id', 0 );
-				require_once plugin_dir_path( __DIR__ ) . 'public/templates/class-puck-press-template-manager-abstract.php';
-				require_once plugin_dir_path( __DIR__ ) . 'public/templates/class-puck-press-standings-template-manager.php';
-				$standings_tm              = new Puck_Press_Standings_Template_Manager( $standings_team_id );
-				$selected_standings_tpl    = $standings_tm->get_current_template_key();
-				if ( empty( $selected_standings_tpl ) ) {
-					$all_tpl_keys           = array_keys( $standings_tm->get_all_template_colors() );
-					$selected_standings_tpl = ! empty( $all_tpl_keys ) ? $all_tpl_keys[0] : '';
-				}
-				$standings_templates_data  = array(
-					'standingsTemplates' => $standings_tm->get_all_template_colors(),
-					'colorLabels'        => $standings_tm->get_all_template_color_labels(),
-					'fontSettings'       => $standings_tm->get_all_template_fonts(),
-					'fontLabels'         => $standings_tm->get_all_template_font_labels(),
-					'selected_template'  => $selected_standings_tpl,
-				);
-				wp_localize_script( 'puck-press-standings-color-picker', 'ppStandingsTemplates', $standings_templates_data );
-				wp_localize_script( 'puck-press-standings-color-picker', 'ppStandingsAdmin', array( 'teamId' => $standings_team_id ) );
+					$standings_team_id = (int) get_option( 'pp_admin_active_team_id', 0 );
+					require_once plugin_dir_path( __DIR__ ) . 'public/templates/class-puck-press-template-manager-abstract.php';
+					require_once plugin_dir_path( __DIR__ ) . 'public/templates/class-puck-press-standings-template-manager.php';
+					$standings_tm              = new Puck_Press_Standings_Template_Manager( $standings_team_id );
+					$selected_standings_tpl    = $standings_tm->get_current_template_key();
+					if ( empty( $selected_standings_tpl ) ) {
+						$all_tpl_keys           = array_keys( $standings_tm->get_all_template_colors() );
+						$selected_standings_tpl = ! empty( $all_tpl_keys ) ? $all_tpl_keys[0] : '';
+					}
+					$standings_templates_data  = array(
+						'standingsTemplates' => $standings_tm->get_all_template_colors(),
+						'colorLabels'        => $standings_tm->get_all_template_color_labels(),
+						'fontSettings'       => $standings_tm->get_all_template_fonts(),
+						'fontLabels'         => $standings_tm->get_all_template_font_labels(),
+						'selected_template'  => $selected_standings_tpl,
+					);
+					wp_localize_script( 'puck-press-standings-color-picker', 'ppStandingsTemplates', $standings_templates_data );
+					wp_localize_script( 'puck-press-standings-color-picker', 'ppStandingsAdmin', array( 'teamId' => $standings_team_id ) );
 
-				$standings_font_vars_css = ':root {';
-				foreach ( $standings_tm->get_all_template_fonts() as $tpl_key => $font_set ) {
-					foreach ( $font_set as $font_key => $font_name ) {
-						if ( ! empty( $font_name ) ) {
-							wp_enqueue_style(
-								"pp-admin-standings-gf-{$tpl_key}-{$font_key}",
-								'https://fonts.googleapis.com/css2?family=' . urlencode( $font_name ) . ':wght@400;600;700;800&display=swap',
-								array(),
-								null
-							);
-							$safe                  = str_replace( array( "'", '"', ';', '}' ), '', $font_name );
-							$standings_font_vars_css .= "--pp-{$tpl_key}-{$font_key}: '{$safe}', sans-serif;";
+					$standings_font_vars_css = ':root {';
+					foreach ( $standings_tm->get_all_template_fonts() as $tpl_key => $font_set ) {
+						foreach ( $font_set as $font_key => $font_name ) {
+							if ( ! empty( $font_name ) ) {
+								wp_enqueue_style(
+									"pp-admin-standings-gf-{$tpl_key}-{$font_key}",
+									'https://fonts.googleapis.com/css2?family=' . urlencode( $font_name ) . ':wght@400;600;700;800&display=swap',
+									array(),
+									null
+								);
+								$safe                  = str_replace( array( "'", '"', ';', '}' ), '', $font_name );
+								$standings_font_vars_css .= "--pp-{$tpl_key}-{$font_key}: '{$safe}', sans-serif;";
+							}
 						}
 					}
-				}
-				$standings_font_vars_css .= '}';
-				if ( $standings_font_vars_css !== ':root {}' ) {
-					wp_add_inline_style( 'puck-press', $standings_font_vars_css );
+					$standings_font_vars_css .= '}';
+					if ( $standings_font_vars_css !== ':root {}' ) {
+						wp_add_inline_style( 'puck-press', $standings_font_vars_css );
+					}
 				}
 				break;
 			case 'record':
@@ -1299,7 +1310,7 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_set_active_team_id(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 		$team_id = (int) ( $_POST['team_id'] ?? 0 );
@@ -1313,7 +1324,7 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_switch_active_team(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 		$team_id = (int) ( $_POST['team_id'] ?? 0 );
@@ -1322,15 +1333,7 @@ class Puck_Press_Admin {
 		}
 		update_option( 'pp_admin_active_team_id', $team_id );
 
-		$data_sources_card  = new Puck_Press_Teams_Admin_Data_Sources_Card(
-			array(
-				'title'    => 'Data Sources',
-				'subtitle' => 'Manage external data sources for games',
-				'id'       => 'data-sources-table',
-			),
-			$team_id
-		);
-		$games_card         = new Puck_Press_Teams_Admin_Games_Table_Card(
+		$games_card   = new Puck_Press_Teams_Admin_Games_Table_Card(
 			array(
 				'title'    => 'Games',
 				'subtitle' => '0 games scheduled',
@@ -1338,24 +1341,37 @@ class Puck_Press_Admin {
 			),
 			$team_id
 		);
-		$roster_sources_card = new Puck_Press_Teams_Admin_Roster_Sources_Card( $team_id );
-		$players_card        = new Puck_Press_Teams_Admin_Players_Table_Card( $team_id );
-		$standings_card      = new Puck_Press_Teams_Admin_Standings_Card(
-			array( 'title' => 'Division Standings', 'subtitle' => 'League-wide standings for this team\'s division', 'id' => 'standings' ),
-			$team_id
+		$players_card = new Puck_Press_Teams_Admin_Players_Table_Card( $team_id );
+
+		$out = array(
+			'team_id'      => $team_id,
+			'games_html'   => $games_card->render(),
+			'players_html' => $players_card->render(),
 		);
 
-		wp_send_json_success(
-			array(
-				'team_id'              => $team_id,
-				'data_sources_html'    => $data_sources_card->render(),
-				'games_html'           => $games_card->render(),
-				'roster_sources_html'  => $roster_sources_card->render(),
-				'players_html'         => $players_card->render(),
-				'standings_html'       => $standings_card->render(),
-				'pages_card_html'      => ( new Puck_Press_Teams_Admin_Pages_Card( $team_id ) )->render(),
-			)
-		);
+		// Sources, standings and team pages are admin-only; editors never get their HTML.
+		if ( Puck_Press_Permissions::is_admin_user() ) {
+			$data_sources_card   = new Puck_Press_Teams_Admin_Data_Sources_Card(
+				array(
+					'title'    => 'Data Sources',
+					'subtitle' => 'Manage external data sources for games',
+					'id'       => 'data-sources-table',
+				),
+				$team_id
+			);
+			$roster_sources_card = new Puck_Press_Teams_Admin_Roster_Sources_Card( $team_id );
+			$standings_card      = new Puck_Press_Teams_Admin_Standings_Card(
+				array( 'title' => 'Division Standings', 'subtitle' => 'League-wide standings for this team\'s division', 'id' => 'standings' ),
+				$team_id
+			);
+
+			$out['data_sources_html']   = $data_sources_card->render();
+			$out['roster_sources_html'] = $roster_sources_card->render();
+			$out['standings_html']      = $standings_card->render();
+			$out['pages_card_html']     = ( new Puck_Press_Teams_Admin_Pages_Card( $team_id ) )->render();
+		}
+
+		wp_send_json_success( $out );
 	}
 
 	public static function pp_ajax_generate_team_pages(): void {
@@ -2125,7 +2141,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_get_game_data(): void {
 		check_ajax_referer( 'pp_game_edits_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2173,7 +2189,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_save_game_edit(): void {
 		check_ajax_referer( 'pp_game_edits_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2222,7 +2238,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_add_manual_game(): void {
 		check_ajax_referer( 'pp_game_edits_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2306,7 +2322,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_delete_game(): void {
 		check_ajax_referer( 'pp_game_edits_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2345,7 +2361,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_restore_game(): void {
 		check_ajax_referer( 'pp_game_edits_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2372,7 +2388,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_revert_game_field(): void {
 		check_ajax_referer( 'pp_game_edits_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2410,7 +2426,7 @@ class Puck_Press_Admin {
 
 	public static function pp_ajax_bulk_update_schedule_field(): void {
 		check_ajax_referer( 'pp_bulk_schedule_nonce', 'nonce' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -2990,7 +3006,7 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_add_team_player(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -3036,7 +3052,7 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_edit_team_player(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -3084,7 +3100,7 @@ class Puck_Press_Admin {
 	}
 
 	public static function pp_ajax_delete_team_player(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
@@ -3120,7 +3136,6 @@ class Puck_Press_Admin {
 
 		$game_summary_post_display = new Puck_Press_Admin_Game_Summary_Post_Display();
 		add_action( 'wp_ajax_pp_test_openai_api', array( $game_summary_post_display, 'ajax_test_openai' ) );
-		add_action( 'wp_ajax_pp_test_image_api', array( $game_summary_post_display, 'ajax_test_image' ) );
 		add_action( 'wp_ajax_pp_create_game_summary', array( $game_summary_post_display, 'pp_create_game_summary' ) );
 
 		$insta_post_display = new Puck_Press_Admin_Instagram_Post_Importer_Display();

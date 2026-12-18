@@ -7,6 +7,10 @@
     };
     window.countGameRows();
 
+    const EDITED_CELL_TIP   = "You changed this. Automatic updates won't overwrite it.";
+    const REVERT_GAME_TIP   = "Undo your change and go back to the league's value.";
+    const REVERT_PLAYER_TIP = "Undo your change and go back to the roster's value.";
+
     window.applyGameEditHighlights = function() {
       $('#pp-games-table tbody tr:not(.pp-row-deleted)').each(function() {
         const $row  = $(this);
@@ -18,12 +22,12 @@
           const $td   = $(this);
           const field = $td.attr('data-field');
           if (overrides.indexOf(field) !== -1) {
-            $td.addClass('pp-cell-overridden');
+            $td.addClass('pp-cell-overridden').attr('data-pp-tip', EDITED_CELL_TIP);
             if (!$td.find('.pp-revert-game-field-btn').length) {
-              $td.append(`<button class="pp-revert-btn pp-revert-game-field-btn" title="Revert to original" data-mod-id="${modId}" data-fields="${field}">&#x2715;</button>`);
+              $td.append(`<button class="pp-revert-btn pp-revert-game-field-btn" data-pp-tip="${REVERT_GAME_TIP}" aria-label="${REVERT_GAME_TIP}" data-mod-id="${modId}" data-fields="${field}">&#x2715;</button>`);
             }
           } else {
-            $td.removeClass('pp-cell-overridden');
+            $td.removeClass('pp-cell-overridden').removeAttr('data-pp-tip');
             $td.find('.pp-revert-game-field-btn').remove();
           }
         });
@@ -1135,12 +1139,12 @@
           const $td   = $(this);
           const field = $td.attr('data-field');
           if (overrides.indexOf(field) !== -1) {
-            $td.addClass('pp-cell-overridden');
+            $td.addClass('pp-cell-overridden').attr('data-pp-tip', EDITED_CELL_TIP);
             if (!$td.find('.pp-revert-btn').length) {
-              $td.append(`<button class="pp-revert-btn" title="Revert" data-mod-id="${modId}" data-fields="${field}">&#x2715;</button>`);
+              $td.append(`<button class="pp-revert-btn" data-pp-tip="${REVERT_PLAYER_TIP}" aria-label="${REVERT_PLAYER_TIP}" data-mod-id="${modId}" data-fields="${field}">&#x2715;</button>`);
             }
           } else {
-            $td.removeClass('pp-cell-overridden');
+            $td.removeClass('pp-cell-overridden').removeAttr('data-pp-tip');
             $td.find('.pp-revert-btn').remove();
           }
         });
@@ -1310,9 +1314,12 @@
 
     // ── Delete player ─────────────────────────────────────────────────────────────
     $(document).on('click', '.pp-delete-team-player-btn', function() {
-      if (!confirm('Delete this player?')) return;
       const playerId   = $(this).data('player-id');
       const sourceType = $(this).data('source-type');
+      const question   = sourceType === 'manual'
+        ? "Permanently delete this manual player? This can't be undone."
+        : 'Hide this player from the website? You can restore them later.';
+      if (!confirm(question)) return;
       const teamId     = getTeamId();
       if (sourceType === 'manual') {
         doWithTeamPlayerUpdate({ data: { action: 'pp_delete_team_manual_player', player_id: playerId, team_id: teamId } });
@@ -1923,7 +1930,11 @@
     $(document).on('click', '.pp-delete-game-btn', function () {
       const gameId   = $(this).data('game-id');
       const teamId   = parseInt($('#pp-active-team-id').val(), 10) || 0;
-      if (!confirm('Delete this game?')) return;
+      const isManual = $(this).closest('tr').data('source-type') === 'manual';
+      const question = isManual
+        ? "Permanently delete this manual game? This can't be undone."
+        : 'Hide this game from the website? You can restore it later.';
+      if (!confirm(question)) return;
 
       $.post(ajaxurl, { action: 'pp_delete_game', nonce: gameEditsNonce(), game_id: gameId, team_id: teamId }, function (response) {
         if (response.success) {

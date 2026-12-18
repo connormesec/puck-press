@@ -14,6 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		<div class="pp-modal-body">
 
+			<p class="pp-modal-hint">Only the checked players change. Imported players keep this change through automatic updates.</p>
+
 			<!-- Field selector -->
 			<div class="pp-bulk-edit-field-row">
 				<label class="pp-label" for="pp-bulk-roster-field">Field to Edit</label>

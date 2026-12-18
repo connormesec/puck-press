@@ -7,7 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Puck_Press_Admin_Game_Summary_Post_Display {
 
 	public function render() {
-		if ( isset( $_POST['pp_save_keys'] ) ) {
+		// API keys, auto-post settings and SEO are admin-only; editors only get the generate form.
+		$is_admin = Puck_Press_Permissions::is_admin_user();
+
+		if ( $is_admin && isset( $_POST['pp_save_keys'] ) ) {
 			check_admin_referer( 'pp_save_game_summary_keys' );
 
 			update_option( 'pp_openai_api_key', sanitize_text_field( $_POST['pp_openai_api_key'] ) );
@@ -20,7 +23,7 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 			echo '<div class="updated"><p>Settings saved.</p></div>';
 		}
 
-		if ( isset( $_POST['pp_save_seo'] ) ) {
+		if ( $is_admin && isset( $_POST['pp_save_seo'] ) ) {
 			check_admin_referer( 'pp_save_game_summary_seo' );
 
 			update_option( 'pp_seo_enabled', isset( $_POST['pp_seo_enabled'] ) ? 1 : 0 );
@@ -39,6 +42,7 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 		?>
 		<div class="wrap">
 			<h1>Game Summary Post Maker</h1>
+			<?php if ( $is_admin ) : ?>
 			<form method="post">
 				<?php wp_nonce_field( 'pp_save_game_summary_keys' ); ?>
 				<table class="form-table">
@@ -79,10 +83,13 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 				<button class="button button-secondary" id="pp-test-openai">Test OpenAI API</button>
 				<span id="pp-test-openai-result"></span>
 			</p>
+			<?php endif; ?>
 
 			<?php $this->render_game_summary_test(); ?>
 
-			<?php $this->render_seo_section(); ?>
+			<?php if ( $is_admin ) : ?>
+				<?php $this->render_seo_section(); ?>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -249,6 +256,7 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 
 	public function ajax_test_openai() {
 		check_ajax_referer( 'pp_game_summary_nonce', 'nonce' );
+		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_ADMIN );
 
 		$api_key = get_option( 'pp_openai_api_key' );
 		if ( empty( $api_key ) ) {
@@ -298,6 +306,7 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 
 	function pp_create_game_summary() {
 		check_ajax_referer( 'pp_game_summary_nonce', 'nonce' );
+		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_CONTENT );
 
 		$api_key = get_option( 'pp_image_api_key' );
 		if ( empty( $api_key ) ) {
@@ -446,6 +455,7 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 
 		?>
 		<h1>Select Past Game</h1>
+		<p class="pp-help-note" role="note">Only past league games are listed. A &#10003; means a recap has already been published for that game.</p>
 
 		<form id="pp-game-summary-form" method="post">
 			<?php wp_nonce_field( 'pp_game_summary_nonce', 'pp_game_summary_nonce_field' ); ?>
@@ -470,7 +480,7 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 
 			<br /><br />
 
-			<button type="submit" class="button button-primary" id="pp-generate-btn">
+			<button type="submit" class="button button-primary" id="pp-generate-btn"<?php echo Puck_Press_Admin_Help::tip( 'Writes a draft recap with AI from the game\'s stats. Nothing goes live until you click Publish.' ); ?>>
 				Create Game Summary
 			</button>
 		</form>

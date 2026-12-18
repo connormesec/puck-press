@@ -131,6 +131,16 @@ class Puck_Press {
 		require_once plugin_dir_path( __DIR__ ) . 'includes/class-puck-press-loader.php';
 
 		/**
+		 * Role-based access (admin vs. editor) for the admin UI and AJAX handlers.
+		 */
+		require_once plugin_dir_path( __DIR__ ) . 'includes/class-puck-press-permissions.php';
+
+		/**
+		 * Tooltip and help-note helpers for the admin UI.
+		 */
+		require_once plugin_dir_path( __DIR__ ) . 'includes/class-puck-press-admin-help.php';
+
+		/**
 		 * The class responsible for defining internationalization functionality
 		 * of the plugin.
 		 */
@@ -163,6 +173,9 @@ class Puck_Press {
 
 		require_once plugin_dir_path( __DIR__ ) . 'includes/class-puck-press-yoast-sitemap.php';
 		Puck_Press_Yoast_Sitemap::init();
+
+		// AI agent abilities (Abilities API + Site Agent plugin). Inert without them.
+		require_once plugin_dir_path( __DIR__ ) . 'includes/agent/class-puck-press-agent.php';
 
 		require_once plugin_dir_path( __DIR__ ) . 'includes/seo/class-puck-press-seo-detector.php';
 		require_once plugin_dir_path( __DIR__ ) . 'includes/seo/class-puck-press-seo-templates.php';

@@ -16,8 +16,10 @@ class Puck_Press_Teams_Admin_Display {
     private $roster_sources_card;
     private $players_table_card;
     private $standings_card;
+    private bool $is_admin;
 
     public function __construct() {
+        $this->is_admin       = Puck_Press_Permissions::is_admin_user();
         $teams_utils          = new Puck_Press_Teams_Wpdb_Utils();
         $this->teams          = $teams_utils->get_all_teams();
         $this->active_team_id = (int) get_option( 'pp_admin_active_team_id', 0 );
@@ -27,15 +29,7 @@ class Puck_Press_Teams_Admin_Display {
             update_option( 'pp_admin_active_team_id', $this->active_team_id );
         }
 
-        $this->pp_sched_data_sources = new Puck_Press_Teams_Admin_Data_Sources_Card(
-            array(
-                'title'    => 'Data Sources',
-                'subtitle' => 'Manage external data sources for games',
-                'id'       => 'data-sources-table',
-            ),
-            $this->active_team_id
-        );
-        $this->pp_sched_admin        = new Puck_Press_Teams_Admin_Games_Table_Card(
+        $this->pp_sched_admin     = new Puck_Press_Teams_Admin_Games_Table_Card(
             array(
                 'title'    => 'Games',
                 'subtitle' => '0 games scheduled',
@@ -43,16 +37,28 @@ class Puck_Press_Teams_Admin_Display {
             ),
             $this->active_team_id
         );
-        $this->roster_sources_card = new Puck_Press_Teams_Admin_Roster_Sources_Card( $this->active_team_id );
-        $this->players_table_card  = new Puck_Press_Teams_Admin_Players_Table_Card( $this->active_team_id );
-        $this->standings_card      = new Puck_Press_Teams_Admin_Standings_Card(
-            array(
-                'title'    => 'Division Standings',
-                'subtitle' => 'League-wide standings for this team\'s division',
-                'id'       => 'standings',
-            ),
-            $this->active_team_id
-        );
+        $this->players_table_card = new Puck_Press_Teams_Admin_Players_Table_Card( $this->active_team_id );
+
+        // Sources, standings and the rest of the team setup are admin-only.
+        if ( $this->is_admin ) {
+            $this->pp_sched_data_sources = new Puck_Press_Teams_Admin_Data_Sources_Card(
+                array(
+                    'title'    => 'Data Sources',
+                    'subtitle' => 'Manage external data sources for games',
+                    'id'       => 'data-sources-table',
+                ),
+                $this->active_team_id
+            );
+            $this->roster_sources_card   = new Puck_Press_Teams_Admin_Roster_Sources_Card( $this->active_team_id );
+            $this->standings_card        = new Puck_Press_Teams_Admin_Standings_Card(
+                array(
+                    'title'    => 'Division Standings',
+                    'subtitle' => 'League-wide standings for this team\'s division',
+                    'id'       => 'standings',
+                ),
+                $this->active_team_id
+            );
+        }
     }
 
     public function render(): string {
@@ -62,10 +68,16 @@ class Puck_Press_Teams_Admin_Display {
             <main class="pp-main">
                 <div class="pp-section-header">
                     <div>
-                        <h1 class="pp-section-title">Teams</h1>
-                        <p class="pp-section-description">Manage your teams, their data sources, and schedule assignments.</p>
+                        <?php if ( $this->is_admin ) : ?>
+                            <h1 class="pp-section-title">Teams</h1>
+                            <p class="pp-section-description">Manage your teams, their data sources, and schedule assignments.</p>
+                        <?php else : ?>
+                            <h1 class="pp-section-title">Games &amp; Players</h1>
+                            <p class="pp-section-description">Edit games and players for the selected team.</p>
+                        <?php endif; ?>
                     </div>
 
+                    <?php if ( $this->is_admin ) : ?>
                     <div class="pp-flex-row">
                         <div class="pp-adv-button-container">
                             <button class="pp-button" id="pp-advancedBtn">
@@ -84,21 +96,28 @@ class Puck_Press_Teams_Admin_Display {
                             </div>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
 
-                <?php echo Puck_Press_Season_Health::render_panel(); ?>
+                <?php if ( $this->is_admin ) : ?>
+                    <?php echo Puck_Press_Season_Health::render_panel(); ?>
+                <?php endif; ?>
 
                 <?php echo $this->render_teams_section(); ?>
 
             </main>
 
-            <?php echo $this->render_add_team_modal(); ?>
-            <?php echo $this->render_edit_team_modal(); ?>
-            <?php echo $this->render_team_season_archive_modal(); ?>
+            <?php if ( $this->is_admin ) : ?>
+                <?php echo $this->render_add_team_modal(); ?>
+                <?php echo $this->render_edit_team_modal(); ?>
+                <?php echo $this->render_team_season_archive_modal(); ?>
+                <?php
+                include plugin_dir_path( __DIR__ ) . 'schedule/schedule-add-source-modal.php';
+                $source_modal = new Puck_Press_Schedule_Add_Source_Modal( 'pp-add-source-modal' );
+                echo $source_modal->render();
+                ?>
+            <?php endif; ?>
             <?php
-            include plugin_dir_path( __DIR__ ) . 'schedule/schedule-add-source-modal.php';
-            $source_modal = new Puck_Press_Schedule_Add_Source_Modal( 'pp-add-source-modal' );
-            echo $source_modal->render();
             include plugin_dir_path( __DIR__ ) . 'schedule/schedule-edit-game-modal.php';
             include plugin_dir_path( __DIR__ ) . 'schedule/schedule-bulk-edit-modal.php';
             require_once plugin_dir_path( __DIR__ ) . 'schedule/schedule-add-game-modal.php';
@@ -117,6 +136,7 @@ class Puck_Press_Teams_Admin_Display {
         $active_team_id = $this->active_team_id;
 
         ?>
+        <?php if ( $this->is_admin ) : ?>
         <!-- Teams list card -->
         <div class="pp-card" style="margin-bottom:16px;">
             <div class="pp-card-header">
@@ -159,12 +179,20 @@ class Puck_Press_Teams_Admin_Display {
             </div>
         </div>
 
+        <?php elseif ( empty( $teams ) ) : ?>
+        <div class="pp-card" style="margin-bottom:16px;">
+            <div class="pp-card-content" style="padding:16px 24px;">
+                <p style="color:#888;margin:0;">No teams have been set up yet. Ask a site administrator to add one.</p>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <?php if ( ! empty( $teams ) ) : ?>
         <!-- Active team selector -->
         <div class="pp-card" style="margin-bottom:16px;">
             <div class="pp-card-content" style="padding:16px 24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
                 <label for="pp-team-selector"><strong>Editing team:</strong></label>
-                <select id="pp-team-selector" class="pp-select">
+                <select id="pp-team-selector" class="pp-select"<?php echo Puck_Press_Admin_Help::tip( 'Choose which team\'s games and players you\'re editing.' ); ?>>
                     <?php foreach ( $teams as $team ) : ?>
                         <option value="<?php echo esc_attr( $team['id'] ); ?>"
                             <?php selected( (int) $team['id'], $active_team_id ); ?>>
@@ -172,27 +200,35 @@ class Puck_Press_Teams_Admin_Display {
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <button class="pp-button pp-button-secondary" id="pp-refresh-team-btn" data-team-id="<?php echo esc_attr( $active_team_id ); ?>">
+                <?php if ( $this->is_admin ) : ?>
+                <button class="pp-button pp-button-secondary" id="pp-refresh-team-btn"<?php echo Puck_Press_Admin_Help::tip( 'Re-import this team\'s games and roster from its data sources right now, instead of waiting for the next automatic update. Your edits are kept.' ); ?> data-team-id="<?php echo esc_attr( $active_team_id ); ?>">
                     🔄 Refresh Team
                 </button>
+                <?php endif; ?>
             </div>
         </div>
         <input type="hidden" id="pp-active-team-id" value="<?php echo esc_attr( $active_team_id ); ?>">
 
-        <?php echo $this->pp_sched_data_sources->render(); ?>
+        <?php if ( $this->is_admin ) : ?>
+            <?php echo $this->pp_sched_data_sources->render(); ?>
+        <?php endif; ?>
         <?php echo $this->pp_sched_admin->render(); ?>
 
         <h3 class="pp-section-header" style="margin: 24px 0 12px;">Roster</h3>
-        <?php echo $this->roster_sources_card->render(); ?>
+        <?php if ( $this->is_admin ) : ?>
+            <?php echo $this->roster_sources_card->render(); ?>
+        <?php endif; ?>
         <?php echo $this->players_table_card->render(); ?>
 
-        <h3 class="pp-section-header" style="margin: 24px 0 12px;">Division Standings</h3>
-        <?php echo $this->standings_card->render(); ?>
+        <?php if ( $this->is_admin ) : ?>
+            <h3 class="pp-section-header" style="margin: 24px 0 12px;">Division Standings</h3>
+            <?php echo $this->standings_card->render(); ?>
+        <?php endif; ?>
 
         <!-- Season archives moved to the Archives tab -->
         <?php endif; ?>
 
-        <?php if ( ! empty( $teams ) ) : ?>
+        <?php if ( $this->is_admin && ! empty( $teams ) ) : ?>
             <?php echo ( new Puck_Press_Teams_Admin_Pages_Card( $active_team_id ) )->render(); ?>
         <?php endif; ?>
 

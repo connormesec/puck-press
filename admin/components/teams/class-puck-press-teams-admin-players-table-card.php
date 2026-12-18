@@ -15,14 +15,18 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function render_header_button_content() {
+        $bulk_tip = Puck_Press_Admin_Help::tip( 'Change one field on many players at once, or match headshots and hero images from a folder of photos.' );
+        $add_tip  = Puck_Press_Admin_Help::tip( 'Add a player who isn\'t on the imported roster. Manual players never update automatically.' );
         return '
-            <button class="pp-button pp-button-secondary" id="pp-bulk-edit-team-players-btn">Bulk Edit Players</button>
-            <button class="pp-button pp-button-primary" id="pp-add-player-btn">+ Add Player</button>
+            <button class="pp-button pp-button-secondary" id="pp-bulk-edit-team-players-btn"' . $bulk_tip . '>Bulk Edit Players</button>
+            <button class="pp-button pp-button-primary" id="pp-add-player-btn"' . $add_tip . '>+ Add Player</button>
         ';
     }
 
     public function render_content() {
         ob_start();
+        // The note sits outside the players table, so AJAX table swaps leave it in place.
+        echo Puck_Press_Admin_Help::render_card_note( 'players', 'your roster source', 'photos, numbers, bios' );
         echo $this->render_players_table();
         echo $this->render_add_player_modal();
         echo $this->render_edit_player_modal();
@@ -101,7 +105,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                 <thead class="pp-thead">
                     <tr>
                         <th class="pp-th"><?php esc_html_e( 'ID', 'puck-press' ); ?></th>
-                        <th class="pp-th"><?php esc_html_e( 'Source', 'puck-press' ); ?></th>
+                        <th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Where the player comes from. League players update automatically; Manual players are ones you added.' ); ?>><?php esc_html_e( 'Source', 'puck-press' ); ?></th>
                         <th class="pp-th"><?php esc_html_e( '#', 'puck-press' ); ?></th>
                         <th class="pp-th"><?php esc_html_e( 'Name', 'puck-press' ); ?></th>
                         <th class="pp-th"><?php esc_html_e( 'Pos', 'puck-press' ); ?></th>
@@ -112,18 +116,22 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                         <th class="pp-th"><?php esc_html_e( 'Last Team', 'puck-press' ); ?></th>
                         <th class="pp-th"><?php esc_html_e( 'Year', 'puck-press' ); ?></th>
                         <th class="pp-th"><?php esc_html_e( 'Major', 'puck-press' ); ?></th>
-                        <th class="pp-th"><?php esc_html_e( 'Headshot', 'puck-press' ); ?></th>
-                        <th class="pp-th"><?php esc_html_e( 'Hero Image', 'puck-press' ); ?></th>
+                        <th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Small photo used on the roster.' ); ?>><?php esc_html_e( 'Headshot', 'puck-press' ); ?></th>
+                        <th class="pp-th"<?php echo Puck_Press_Admin_Help::tip( 'Large background photo on the player\'s own page.' ); ?>><?php esc_html_e( 'Hero Image', 'puck-press' ); ?></th>
                         <th class="pp-th"><?php esc_html_e( 'Actions', 'puck-press' ); ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php
+                    $refresh_phrase = Puck_Press_Admin_Help::refresh_phrase();
                     foreach ( $players as $player ) :
                         $is_deleted       = $player['row_status'] === 'deleted';
                         $is_manual        = strpos( $player['player_id'], 'manual_' ) === 0;
                         $source_type      = $is_manual ? 'manual' : 'sourced';
                         $source_tag_class = $is_manual ? 'pp-tag-manual' : 'pp-tag-regular-season';
+                        $source_tip       = $is_manual
+                            ? 'Added by you. Never updates automatically.'
+                            : 'Imported from ' . ( $player['source'] ?? 'your roster source' ) . '. Roster details ' . $refresh_phrase . '.';
 
                         $override_keys = array();
                         if ( ! $is_deleted && ! empty( $player['override_data'] ) ) {
@@ -141,7 +149,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                             data-overrides="[]">
                             <td class="pp-td pp-td-compact"><?php echo esc_html( $player['player_id'] ); ?></td>
                             <td class="pp-td pp-td-compact">
-                                <span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>">
+                                <span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>"<?php echo Puck_Press_Admin_Help::tip( $source_tip ); ?>>
                                     <?php echo esc_html( $player['source'] ?? 'sourced' ); ?>
                                 </span>
                             </td>
@@ -165,7 +173,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                                 <?php endif; ?>
                             </td>
                             <td class="pp-td pp-td-compact">
-                                <button class="pp-button-icon pp-restore-team-player-btn" title="<?php esc_attr_e( 'Restore player', 'puck-press' ); ?>" data-delete-mod-id="<?php echo esc_attr( $player['delete_mod_id'] ); ?>">&#x21A9;</button>
+                                <button class="pp-button-icon pp-restore-team-player-btn"<?php echo Puck_Press_Admin_Help::tip( 'Show this player on the website again.', true ); ?> data-delete-mod-id="<?php echo esc_attr( $player['delete_mod_id'] ); ?>">&#x21A9;</button>
                             </td>
                         </tr>
                         <?php else : ?>
@@ -178,7 +186,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                             data-name="<?php echo esc_attr( $player['name'] ?? '' ); ?>">
                             <td class="pp-td pp-td-compact"><?php echo esc_html( $player['player_id'] ); ?></td>
                             <td class="pp-td pp-td-compact">
-                                <span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>">
+                                <span class="pp-tag <?php echo esc_attr( $source_tag_class ); ?>"<?php echo Puck_Press_Admin_Help::tip( $source_tip ); ?>>
                                     <?php echo esc_html( $player['source'] ?? ( $is_manual ? 'manual' : 'sourced' ) ); ?>
                                 </span>
                             </td>
@@ -203,8 +211,8 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                             </td>
                             <td class="pp-td pp-td-compact">
                                 <div class="pp-flex-small-gap">
-                                    <button class="pp-button-icon pp-edit-team-player-btn" data-player-id="<?php echo esc_attr( $player['player_id'] ); ?>">&#x270F;&#xFE0F;</button>
-                                    <button class="pp-button-icon pp-delete-team-player-btn" data-player-id="<?php echo esc_attr( $player['player_id'] ); ?>" data-source-type="<?php echo esc_attr( $source_type ); ?>">&#x1F5D1;&#xFE0F;</button>
+                                    <button class="pp-button-icon pp-edit-team-player-btn"<?php echo Puck_Press_Admin_Help::tip( $is_manual ? 'Edit this manual player.' : 'Edit this player. Your changes override the roster data and are kept after automatic updates.', true ); ?> data-player-id="<?php echo esc_attr( $player['player_id'] ); ?>">&#x270F;&#xFE0F;</button>
+                                    <button class="pp-button-icon pp-delete-team-player-btn"<?php echo Puck_Press_Admin_Help::tip( $is_manual ? 'Permanently delete this manual player. This can\'t be undone.' : 'Hide this player from the website. They stay here crossed out so you can restore them, and automatic updates won\'t bring them back.', true ); ?> data-player-id="<?php echo esc_attr( $player['player_id'] ); ?>" data-source-type="<?php echo esc_attr( $source_type ); ?>">&#x1F5D1;&#xFE0F;</button>
                                 </div>
                             </td>
                         </tr>
@@ -224,7 +232,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_get_team_player_data_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -255,7 +263,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_update_team_player_edit_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -281,48 +289,14 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
             wp_send_json_error( array( 'message' => 'Missing external_id.' ) );
         }
 
-        $mods_table = $wpdb->prefix . 'pp_team_player_mods';
-
-        $existing_mod = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT * FROM $mods_table WHERE external_id = %s AND edit_action = 'update' AND team_id = %d LIMIT 1",
-                $external_id,
-                $team_id
-            ),
-            ARRAY_A
-        );
-
-        if ( $existing_mod ) {
-            $existing_fields = json_decode( $existing_mod['edit_data'], true ) ?: array();
-            $merged          = array_merge( $existing_fields, $fields );
-            $wpdb->update(
-                $mods_table,
-                array(
-                    'edit_data'  => wp_json_encode( $merged ),
-                    'updated_at' => current_time( 'mysql' ),
-                ),
-                array( 'id' => $existing_mod['id'] )
-            );
-        } else {
-            $wpdb->insert(
-                $mods_table,
-                array(
-                    'team_id'     => $team_id,
-                    'external_id' => $external_id,
-                    'edit_action' => $edit_action,
-                    'edit_data'   => wp_json_encode( $fields ),
-                    'created_at'  => current_time( 'mysql' ),
-                    'updated_at'  => current_time( 'mysql' ),
-                )
-            );
-        }
+        ( new Puck_Press_Teams_Wpdb_Utils() )->upsert_player_mod( $team_id, $external_id, $fields, $edit_action );
 
         $table_html = $this->rebuild_and_get_table_html( $team_id );
         wp_send_json_success( array( 'roster_table_html' => $table_html ) );
     }
 
     public function ajax_revert_team_player_field_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -370,7 +344,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_restore_team_player_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -393,7 +367,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_delete_team_manual_player_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -420,7 +394,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_reset_all_team_player_edits_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -442,7 +416,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_bulk_update_team_player_field_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -564,7 +538,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
      * per request.
      */
     public function ajax_upload_team_player_headshot_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'upload_files' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) || ! current_user_can( 'upload_files' ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -632,7 +606,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_bulk_revert_team_player_edits_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -669,7 +643,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
     }
 
     public function ajax_add_team_manual_player_and_table_callback(): void {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( Puck_Press_Permissions::CAP_CONTENT ) ) {
             wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
         }
 
@@ -722,6 +696,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                     <p class="pp-modal-subtitle"><?php esc_html_e( 'Manually add a player to the roster', 'puck-press' ); ?></p>
                 </div>
                 <div class="pp-modal-content">
+                    <p class="pp-modal-hint"><?php esc_html_e( 'Use this for players who aren\'t on the imported roster. Manual players never update automatically.', 'puck-press' ); ?></p>
                     <form id="pp-add-player-form">
                         <div class="pp-form-row">
                             <div class="pp-form-group">
@@ -824,6 +799,7 @@ class Puck_Press_Teams_Admin_Players_Table_Card extends Puck_Press_Admin_Card_Ab
                     <button class="pp-modal-close pp-cancel-edit-player">&times;</button>
                 </div>
                 <div class="pp-modal-body">
+                    <p class="pp-modal-hint"><?php esc_html_e( 'On imported players, whatever you change here stays in place through automatic updates. To undo a change later, click the × on the yellow cell in the players list.', 'puck-press' ); ?></p>
                     <form id="pp-edit-player-form">
                         <input type="hidden" id="pp-edit-player-id">
                         <div class="pp-form-group">

@@ -24,6 +24,7 @@ class Puck_Press_Schedule_Add_Game_Modal extends Puck_Press_Admin_Modal_Abstract
 	}
 
 	protected function render_content() {
+		echo '<p class="pp-modal-hint">Use this for games your league schedule doesn&rsquo;t include. Manual games never update automatically, so come back after the game to enter the final score.</p>';
 		include plugin_dir_path( __FILE__ ) . '../../partials/schedule/add-game-form.php';
 	}
 

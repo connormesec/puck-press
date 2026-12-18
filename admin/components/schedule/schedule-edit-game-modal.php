@@ -34,6 +34,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="pp-modal-content">
 			<form id="pp-edit-game-form">
 
+				<p class="pp-modal-hint">On imported games, whatever you change here stays in place through automatic updates. To undo a change later, click the &times; on the yellow cell in the games list.</p>
+
 				<p class="pp-form-section-label">Game Details</p>
 
 				<div class="pp-form-row">
