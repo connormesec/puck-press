@@ -192,8 +192,10 @@ class AccordionTemplate extends PuckPressTemplate {
 
 	private function gameResultMessage( $game ) {
 		$game_result_message = '';
+		// Sources vary in casing and separators ("Final", "FINAL/OT"); normalize the same way has_final_score() does.
+		$status = strtoupper( str_replace( '/', ' ', $game['game_status'] ?? '' ) );
 		if ( self::has_final_score( $game ) ) {
-			if ( $game['game_status'] == 'FINAL' ) {
+			if ( $status === 'FINAL' ) {
 				if ( $game['target_score'] < $game['opponent_score'] ) {
 					$game_result_message = 'L';
 				} elseif ( $game['target_score'] > $game['opponent_score'] ) {
@@ -201,7 +203,7 @@ class AccordionTemplate extends PuckPressTemplate {
 				} else {
 					$game_result_message = 'T';
 				}
-			} elseif ( $game['game_status'] == 'FINAL OT' ) {
+			} elseif ( $status === 'FINAL OT' ) {
 				if ( $game['target_score'] < $game['opponent_score'] ) {
 					$game_result_message = 'OTL';
 				} elseif ( $game['target_score'] > $game['opponent_score'] ) {
