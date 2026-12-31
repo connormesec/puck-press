@@ -1,4 +1,3 @@
-CLAUDE.md
 .claude/
 .*
 research.md
@@ -6,3 +5,5 @@ plan.md
 research/
 docs/
 *.md
+# CLAUDE.md is shared across devices; keep it tracked
+!/CLAUDE.md
