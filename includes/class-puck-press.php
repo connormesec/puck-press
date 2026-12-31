@@ -320,6 +320,7 @@ class Puck_Press {
 
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_styles' );
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_scripts' );
+		$this->loader->add_filter( 'et_pb_index_blog_image_height', $plugin_public, 'keep_post_image_shape' );
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_slider_assets' );
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_record_assets' );
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'enqueue_standings_assets' );

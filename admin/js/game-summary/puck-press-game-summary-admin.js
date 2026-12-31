@@ -15,6 +15,13 @@ jQuery(document).ready(function ($) {
     });
   });
 
+  $('#pp-test-image').on('click', function (e) {
+    e.preventDefault();
+    const $result = $('#pp-test-image-result').text('Testing...');
+    $.post(ppGameSummary.ajax_url, { action: 'pp_test_image_api', nonce: ppGameSummary.nonce },
+      (r) => $result.text(r.success ? r.data : 'Error: ' + r.data));
+  });
+
   $('#pp-game-summary-form').on('submit', function (e) {
     e.preventDefault();
 

@@ -737,3 +737,13 @@
   color: var(--pp-awards-secondary_text, #666666);
 }
 
+/* Recap and Instagram post images keep their shape. !important because Divi sets width and max-height the same way. */
+body.single:is(.single-pp_game_summary, .single-pp_insta_post)
+:is(.et_pb_title_featured_container, .et_post_meta_wrapper, .ch-article-thumb) img {
+	display: block;
+	width: auto !important;
+	height: auto !important;
+	max-width: 100% !important;
+	max-height: 600px !important;
+	margin-inline: auto;
+}

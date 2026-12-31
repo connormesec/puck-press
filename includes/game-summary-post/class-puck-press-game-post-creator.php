@@ -69,8 +69,8 @@ class Puck_Press_Game_Post_Creator {
 				$data['image'] = $initiator->getImageFromImageAPI( $summary );
 				$messages[]    = 'Image generated successfully.';
 			} catch ( Throwable $e ) {
-				$messages[]       = 'Failed to generate image: ' . $e->getMessage();
-				$data['errors'][] = 'Image generation failed: ' . $e->getMessage();
+				$messages[] = "Failed to generate image for game {$game->game_id}, will try again next run: " . $e->getMessage();
+				continue;
 			}
 
 			try {
@@ -239,17 +239,26 @@ class Puck_Press_Game_Post_Creator {
 	}
 
 	private function game_post_exists( $game_id ) {
-		$posts = get_posts(
+		return ! empty( $this->find_posts_for_game( $game_id ) );
+	}
+
+	/** _game_id holds the post slug, which ends in the game id; some posts hold the id alone. */
+	private function find_posts_for_game( $game_id ) {
+		return get_posts(
 			array(
 				'post_type'      => array( 'post', 'pp_game_summary' ),
-				'meta_key'       => '_game_id',
-				'meta_value'     => sanitize_title( $game_id ),
 				'post_status'    => 'publish',
-				'posts_per_page' => 1,
+				'posts_per_page' => -1,
 				'fields'         => 'ids',
+				'meta_query'     => array(
+					array(
+						'key'     => '_game_id',
+						'value'   => '(^|-)' . preg_quote( sanitize_title( $game_id ) ) . '$',
+						'compare' => 'REGEXP',
+					),
+				),
 			)
 		);
-		return ! empty( $posts );
 	}
 
 	/**
@@ -331,16 +340,7 @@ class Puck_Press_Game_Post_Creator {
 	}
 
 	public function delete_post_for_game( $game_id ) {
-		$posts = get_posts(
-			array(
-				'post_type'      => array( 'post', 'pp_game_summary' ),
-				'meta_key'       => '_game_id',
-				'meta_value'     => sanitize_title( $game_id ),
-				'post_status'    => 'publish',
-				'posts_per_page' => 1,
-				'fields'         => 'ids',
-			)
-		);
+		$posts = $this->find_posts_for_game( $game_id );
 
 		foreach ( $posts as $post_id ) {
 			wp_delete_post( $post_id, true );
@@ -487,8 +487,8 @@ class Puck_Press_Game_Post_Creator {
 		}
 
 		$decoded = base64_decode( $image_buffer );
-		if ( ! $decoded ) {
-			error_log( "Failed to decode base64 image for game post {$post_id}" );
+		if ( ! $decoded || strpos( $decoded, "\x89PNG" ) !== 0 ) {
+			error_log( "Recap image for post {$post_id} is not a PNG; not saved." );
 			return;
 		}
 

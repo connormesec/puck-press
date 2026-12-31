@@ -6,6 +6,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Puck_Press_Post_Game_Summary_Initiator {
 
+	const IMAGE_API_V1 = 'https://6bl3vhnaqh.execute-api.us-east-2.amazonaws.com/default/post-game-summary-graphic-api';
+	const IMAGE_API_V2 = 'https://1z88td0vgg.execute-api.us-east-2.amazonaws.com/v2';
+
 	private $game_id;
 	private $source_type;
 	private $schedule_id;
@@ -308,36 +311,130 @@ class Puck_Press_Post_Game_Summary_Initiator {
 		}
 	}
 
+	/** The template chosen on the Game Recaps screen. V1 only makes the banner. */
+	public static function image_template(): string {
+		return sanitize_key( (string) get_option( 'pp_image_template', '' ) ) ?: 'banner';
+	}
+
+	/** Templates v2 offers, as id => label. Asked for once a day, so new ones appear without a plugin update. */
+	public static function image_templates(): array {
+		$known = array(
+			'banner' => 'Banner (2400x1000)',
+			'square' => 'Square (1080x1080)',
+		);
+		$token = trim( (string) get_option( 'pp_image_api_v2_token', '' ) );
+		if ( $token === '' ) {
+			return $known;
+		}
+		$saved = get_transient( 'pp_image_templates' );
+		if ( is_array( $saved ) && $saved ) {
+			return $saved;
+		}
+		$response = wp_remote_get(
+			self::IMAGE_API_V2 . '/templates',
+			array( 'headers' => array( 'Authorization' => 'Bearer ' . $token ), 'timeout' => 5 )
+		);
+		if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
+			return $known;
+		}
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		$list = array();
+		foreach ( $body['templates'] ?? array() as $t ) {
+			$id = sanitize_key( $t['id'] ?? '' );
+			if ( $id !== '' ) {
+				$list[ $id ] = sprintf( '%s (%dx%d)', sanitize_text_field( $t['name'] ?? $id ), $t['width'] ?? 0, $t['height'] ?? 0 );
+			}
+		}
+		if ( ! $list ) {
+			return $known;
+		}
+		set_transient( 'pp_image_templates', $list, DAY_IN_SECONDS );
+		return $list;
+	}
+
+	/** Returns the graphic as base64 text. Throws when the service does not make one. */
 	public function getImageFromImageAPI( $bodyData ) {
-		$apiUrl = 'https://6bl3vhnaqh.execute-api.us-east-2.amazonaws.com/default/post-game-summary-graphic-api';
-		$apiKey = get_option( 'pp_image_api_key' );
+		$v2_token = trim( (string) get_option( 'pp_image_api_v2_token', '' ) );
+		$use_v2   = $v2_token !== '';
 
 		$response = wp_remote_post(
-			$apiUrl,
+			$use_v2 ? self::IMAGE_API_V2 . '/graphics/' . self::image_template() : self::IMAGE_API_V1,
 			array(
 				'headers' => array(
 					'Content-Type'  => 'application/json',
-					'Authorization' => 'Bearer ' . $apiKey,
+					'Authorization' => 'Bearer ' . ( $use_v2 ? $v2_token : get_option( 'pp_image_api_key' ) ),
 				),
-				'body'    => json_encode( $bodyData ),
-				'timeout' => 30,
+				'body'    => wp_json_encode( $use_v2 ? self::normalize_for_v2( $bodyData ) : $bodyData ),
+				'timeout' => 35, // API Gateway gives up at 30.
 			)
 		);
 
 		if ( is_wp_error( $response ) ) {
-			error_log( 'Image API request failed: ' . $response->get_error_message() );
-			return null;
+			throw new Exception( 'Image API request failed: ' . $response->get_error_message() );
 		}
 
-		$statusCode   = wp_remote_retrieve_response_code( $response );
-		$responseBody = wp_remote_retrieve_body( $response );
-
-		if ( $statusCode !== 200 ) {
-			error_log( "Image API returned status $statusCode: $responseBody" );
-			return "Image API returned status $statusCode: $responseBody";
+		$status = wp_remote_retrieve_response_code( $response );
+		$body   = wp_remote_retrieve_body( $response );
+		if ( $status !== 200 ) {
+			throw new Exception( self::image_error( $status, $body ) );
 		}
+		if ( ! $use_v2 ) {
+			return $body;
+		}
+		if ( strpos( $body, "\x89PNG\r\n\x1a\n" ) !== 0 ) {
+			throw new Exception( 'Image API did not return a PNG.' );
+		}
+		return base64_encode( $body );
+	}
 
-		return $responseBody;
+	/** The admin preview prints this as HTML, so tags are stripped. */
+	private static function image_error( $status, $body ) {
+		$problem = json_decode( $body, true );
+		$detail  = is_array( $problem ) ? (string) ( $problem['detail'] ?? '' ) : '';
+		foreach ( array_slice( (array) ( $problem['errors'] ?? array() ), 0, 5 ) as $e ) {
+			$detail .= ' [' . ( $e['path'] ?? '' ) . ': ' . ( $e['message'] ?? '' ) . ']';
+		}
+		return wp_strip_all_tags( "Image API returned status $status. $detail" );
+	}
+
+	/** V2 accepts a missing field but not a null one. */
+	private static function normalize_for_v2( array $data ): array {
+		$drop_nulls = fn( $a ) => array_filter( (array) $a, fn( $v ) => $v !== null );
+		$counts     = fn( $a ) => array_map( fn( $v ) => max( 0, (int) $v ), (array) $a );
+		$blank      = array( 'jerseyNumber' => '', 'position' => '', 'firstName' => '', 'lastName' => '' );
+
+		$data['nextGameInfo'] = $drop_nulls( $data['nextGameInfo'] ?? array() );
+		if ( ! $data['nextGameInfo'] ) {
+			unset( $data['nextGameInfo'] );
+		}
+		$data = $drop_nulls( $data );
+
+		foreach ( array( 'homeTeam', 'visitingTeam' ) as $side ) {
+			$team                     = $data['highLevelStats'][ $side ];
+			$team['info']             = $drop_nulls( $team['info'] );
+			$team['info']['nickname'] = (string) ( $team['info']['nickname'] ?? '' );
+			$team['stats']            = $counts( $team['stats'] );
+			foreach ( array( 'skaters', 'goalieLog' ) as $list ) {
+				$players = array();
+				foreach ( $team[ $list ] ?? array() as $p ) {
+					$players[] = array(
+						'info'  => array_merge( $blank, $drop_nulls( $p['info'] ) ),
+						'stats' => $counts( $p['stats'] ),
+					);
+				}
+				$team[ $list ] = $players;
+			}
+			// The banner template fails (500) when a team has no skaters at all.
+			if ( ! $team['skaters'] ) {
+				$team['skaters'][] = array(
+					'info'  => $blank,
+					'stats' => array( 'goals' => 0, 'assists' => 0, 'points' => 0 ),
+				);
+			}
+			$data['highLevelStats'][ $side ] = $team;
+		}
+		$data['highLevelStats']['details'] = $drop_nulls( $data['highLevelStats']['details'] );
+		return $data;
 	}
 
 	private function transformAchaData( $data ) {

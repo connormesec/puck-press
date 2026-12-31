@@ -319,6 +319,19 @@ class Puck_Press_Public {
 		wp_enqueue_style( $this->plugin_name, plugin_dir_url( __FILE__ ) . 'css/puck-press-public.css', array(), $this->version, 'all' );
 	}
 
+	/** Divi's post page crops the featured image to 1080x675. Ask for the image's own proportions instead. */
+	public function keep_post_image_shape( $height ) {
+		if ( ! is_singular( array( 'pp_game_summary', 'pp_insta_post' ) ) ) {
+			return $height;
+		}
+		$meta = wp_get_attachment_metadata( get_post_thumbnail_id( get_queried_object_id() ) );
+		if ( empty( $meta['width'] ) || empty( $meta['height'] ) ) {
+			return $height;
+		}
+		$width = (int) apply_filters( 'et_pb_index_blog_image_width', 1080 );
+		return max( 1, (int) round( $width * $meta['height'] / $meta['width'] ) );
+	}
+
 	/**
 	 * Register the JavaScript for the public-facing side of the site.
 	 *

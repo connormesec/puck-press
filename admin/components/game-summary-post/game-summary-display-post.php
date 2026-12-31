@@ -15,6 +15,10 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 
 			update_option( 'pp_openai_api_key', sanitize_text_field( $_POST['pp_openai_api_key'] ) );
 			update_option( 'pp_image_api_key', sanitize_text_field( $_POST['pp_image_api_key'] ) );
+			update_option( 'pp_image_api_v2_token', sanitize_text_field( $_POST['pp_image_api_v2_token'] ?? '' ) );
+			if ( isset( $_POST['pp_image_template'] ) ) {
+				update_option( 'pp_image_template', sanitize_key( $_POST['pp_image_template'] ) );
+			}
 
 			$enabled = isset( $_POST['pp_enable_game_summary_post'] ) ? 1 : 0;
 			update_option( 'pp_enable_game_summary_post', $enabled );
@@ -37,6 +41,10 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 
 		$openai_key = esc_attr( get_option( 'pp_openai_api_key', '' ) );
 		$image_key  = esc_attr( get_option( 'pp_image_api_key', '' ) );
+		$image_v2_token = esc_attr( get_option( 'pp_image_api_v2_token', '' ) );
+		include_once plugin_dir_path( __DIR__ ) . '../../includes/game-summary-post/class-puck-press-post-game-summary-initiator.php';
+		$template       = Puck_Press_Post_Game_Summary_Initiator::image_template();
+		$templates      = $is_admin ? Puck_Press_Post_Game_Summary_Initiator::image_templates() : array();
 		$enabled    = get_option( 'pp_enable_game_summary_post', 0 );
 		$max_count  = (int) get_option( 'pp_game_summary_max_count', 0 )
 		?>
@@ -66,6 +74,24 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 								value="<?php echo $image_key; ?>" class="regular-text" /></td>
 					</tr>
 					<tr>
+						<th scope="row"><label for="pp_image_api_v2_token">Image API v2 Token</label></th>
+						<td><input type="text" name="pp_image_api_v2_token" id="pp_image_api_v2_token"
+								value="<?php echo $image_v2_token; ?>" class="regular-text" /></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="pp_image_template">Default Image Template</label></th>
+						<td>
+							<select name="pp_image_template" id="pp_image_template" <?php disabled( $image_v2_token, '' ); ?>>
+								<?php foreach ( $templates as $id => $label ) : ?>
+									<option value="<?php echo esc_attr( $id ); ?>" <?php selected( $template, $id ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<?php if ( $image_v2_token === '' ) : ?>
+								<p class="description">Needs the v2 token. Without it, recaps always use the banner.</p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr>
 						<th scope="row"><label for="pp_game_summary_max_count">Max Game Recap Posts</label></th>
 						<td>
 							<input type="number" name="pp_game_summary_max_count" id="pp_game_summary_max_count"
@@ -82,6 +108,10 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 			<p>
 				<button class="button button-secondary" id="pp-test-openai">Test OpenAI API</button>
 				<span id="pp-test-openai-result"></span>
+			</p>
+			<p>
+				<button class="button button-secondary" id="pp-test-image">Test Image API</button>
+				<span id="pp-test-image-result"></span>
 			</p>
 			<?php endif; ?>
 
@@ -304,12 +334,31 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 		wp_send_json_success( $text );
 	}
 
+	function ajax_test_image() {
+		check_ajax_referer( 'pp_game_summary_nonce', 'nonce' );
+		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_ADMIN );
+		include_once plugin_dir_path( __DIR__ ) . '../../includes/game-summary-post/class-puck-press-post-game-summary-initiator.php';
+
+		$token = trim( (string) get_option( 'pp_image_api_v2_token', '' ) );
+		if ( $token === '' ) {
+			wp_send_json_error( 'No v2 token set. This site uses v1.' );
+		}
+		$response = wp_remote_get(
+			Puck_Press_Post_Game_Summary_Initiator::IMAGE_API_V2 . '/templates',
+			array( 'headers' => array( 'Authorization' => 'Bearer ' . $token ), 'timeout' => 15 )
+		);
+		if ( is_wp_error( $response ) ) {
+			wp_send_json_error( $response->get_error_message() );
+		}
+		$code = wp_remote_retrieve_response_code( $response );
+		$code === 200 ? wp_send_json_success( 'Connected to v2.' ) : wp_send_json_error( "Image API returned status $code." );
+	}
+
 	function pp_create_game_summary() {
 		check_ajax_referer( 'pp_game_summary_nonce', 'nonce' );
 		Puck_Press_Permissions::ajax_require( Puck_Press_Permissions::CAP_CONTENT );
 
-		$api_key = get_option( 'pp_image_api_key' );
-		if ( empty( $api_key ) ) {
+		if ( ! get_option( 'pp_image_api_v2_token' ) && ! get_option( 'pp_image_api_key' ) ) {
 			wp_send_json_error( array( 'error' => 'Image API key not set.' ) );
 		}
 
@@ -374,11 +423,6 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 				$post_creator = new Puck_Press_Game_Post_Creator();
 				$initiator    = new Puck_Press_Post_Game_Summary_Initiator( $game_id, $source_type );
 
-				// Handle overwrite: delete existing post before creating new one
-				if ( isset( $_POST['overwrite'] ) && $_POST['overwrite'] === '1' ) {
-					$post_creator->delete_post_for_game( $game_id );
-				}
-
 				$data = array(
 					'image'     => null,
 					'blog_data' => null,
@@ -415,6 +459,10 @@ class Puck_Press_Admin_Game_Summary_Post_Display {
 						$link_result               = $post_creator->linkify_player_names( $data['blog_data']['body'], $data['blog_data']['prompt_players'] ?? array() );
 						$data['blog_data']['body'] = $link_result['body'];
 						$mentioned_slugs           = $link_result['slugs'];
+						// Delete the old post only now that its replacement is ready.
+						if ( ( $_POST['overwrite'] ?? '' ) === '1' ) {
+							$post_creator->delete_post_for_game( $game_id );
+						}
 						$permalink = $post_creator->testCreatePost( $game_id, $data['blog_data']['body'], $data['blog_data']['title'], $data['image'], $mentioned_slugs );
 						if ( ! is_wp_error( $permalink ) ) {
 							$post_creator->save_post_link_for_game( $game_id, $permalink, $team_id ?: null );

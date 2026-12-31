@@ -3136,6 +3136,7 @@ class Puck_Press_Admin {
 
 		$game_summary_post_display = new Puck_Press_Admin_Game_Summary_Post_Display();
 		add_action( 'wp_ajax_pp_test_openai_api', array( $game_summary_post_display, 'ajax_test_openai' ) );
+		add_action( 'wp_ajax_pp_test_image_api', array( $game_summary_post_display, 'ajax_test_image' ) );
 		add_action( 'wp_ajax_pp_create_game_summary', array( $game_summary_post_display, 'pp_create_game_summary' ) );
 
 		$insta_post_display = new Puck_Press_Admin_Instagram_Post_Importer_Display();
